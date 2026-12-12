@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>فوتبال ۹ | نتایج زنده فوتبال</title><link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#07141c;--card:#10222d;--line:#1f3745;--tx:#eef6f8;--mut:#8aa3af;--g:#19c463;--red:#e5384f}
+[data-t=light]{--bg:#eef2f4;--card:#fff;--line:#dde5e9;--tx:#0d1f29;--mut:#5d737f;--g:#0b9a4a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px Vazirmatn,Tahoma,sans-serif;padding:env(safe-area-inset-top) 0 80px}
+main,header{max-width:600px;margin:auto;padding:10px}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:20px;margin:0}h3{font-size:15px;margin:18px 4px 8px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.on{background:var(--g);color:#fff;border-color:var(--g)}.row{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;white-space:nowrap}
+.card{background:var(--card);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.m{display:grid;grid-template-columns:1fr 70px 1fr 28px;align-items:center;text-align:center;padding:10px;border-bottom:1px solid var(--line);cursor:pointer}
+img{width:30px;height:30px;object-fit:contain;vertical-align:middle}.sc{font-size:20px;font-weight:800}.live{color:var(--red);font-size:11px}small{color:var(--mut)}
+.li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;cursor:pointer}.li>span:last-child{margin-inline-start:auto}
+table{width:100%;border-collapse:collapse;text-align:center}td,th{padding:8px 3px;border-bottom:1px solid var(--line)}
+.bar{height:6px;background:var(--line);border-radius:4px;display:flex}.bar i{background:var(--g);border-radius:4px}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--mut)}nav .on{color:var(--g)}
+#toast{position:fixed;top:12px;inset-inline:12px;background:var(--g);color:#fff;padding:12px;border-radius:12px;display:none;z-index:9}
+</style></head><body>
+<header><h1>⚽ فوتبال ۹</h1><button id="th" aria-label="تغییر پوسته">◐</button></header>
+<main id="v"></main><nav id="nav"></nav><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),v=$('#v');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,x)=>{try{localStorage.setItem(k,JSON.stringify(x))}catch{}};
+const S=load('s',{key:'',theme:'dark',teams:[],matches:[],season:2024,league:39,rate:{},notif:false});
+const persist=()=>save('s',S);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fa=n=>String(n??'-').replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const NAMES={'Real Madrid':'رئال مادرید','Barcelona':'بارسلونا','Atletico Madrid':'اتلتیکو مادرید','Liverpool':'لیورپول','Arsenal':'آرسنال','Manchester City':'منچسترسیتی','Manchester United':'منچستریونایتد','Chelsea':'چلسی','Tottenham':'تاتنهام','Newcastle':'نیوکاسل','Aston Villa':'استون ویلا','Nottingham Forest':'ناتینگهام فارست','Bayern München':'بایرن مونیخ','Bayern Munich':'بایرن مونیخ','Borussia Dortmund':'دورتموند','Bayer Leverkusen':'بایر لورکوزن','Paris Saint Germain':'پاری‌سن‌ژرمن','Marseille':'مارسی','Inter':'اینتر','AC Milan':'میلان','Juventus':'یوونتوس','Napoli':'ناپولی','AS Roma':'رم','Persepolis FC':'پرسپولیس','Esteghlal FC':'استقلال'};
+const n=x=>esc(NAMES[x]||x);
+const LG={39:'لیگ برتر انگلیس',140:'لالیگا',135:'سری آ',78:'بوندسلیگا',61:'لیگ ۱ فرانسه',2:'لیگ قهرمانان اروپا',290:'لیگ برتر ایران'};
+const ST={'Shots on Goal':'شوت در چارچوب','Shots off Goal':'شوت خارج از چارچوب','Total Shots':'کل شوت‌ها','Blocked Shots':'شوت مسدودشده','Shots insidebox':'شوت داخل محوطه','Shots outsidebox':'شوت خارج محوطه','Fouls':'خطا','Corner Kicks':'کرنر','Offsides':'آفساید','Ball Possession':'مالکیت توپ','Yellow Cards':'کارت زرد','Red Cards':'کارت قرمز','Goalkeeper Saves':'مهار دروازه‌بان','Total passes':'کل پاس‌ها','Passes accurate':'پاس صحیح','Passes %':'دقت پاس','expected_goals':'گل مورد انتظار'};
+const LIVE=['1H','HT','2H','ET','BT','P','INT','LIVE'],DONE=['FT','AET','PEN'];
+const cache={};
+async function api(path,ttl=300){
+ const c=cache[path]||load('c'+path);if(c&&Date.now()-c.t<ttl*1000)return c.d;
+ if(!S.key)throw Error('ابتدا در بخش تنظیمات، کلید API را وارد کنید.');
+ const r=await fetch('https://v3.football.api-sports.io/'+path,{headers:{'x-apisports-key':S.key}});
+ if(!r.ok)throw Error('خطای سرور ('+r.status+')؛ کمی بعد دوباره تلاش کنید.');
+ const j=await r.json(),e=Object.values(j.errors||{});
+ if(e.length)throw Error('پاسخ سرویس داده: '+e.join(' — '));
+ const o={t:Date.now(),d:j.response};cache[path]=o;save('c'+path,o);return o.d;
+}
+const day=o=>new Date(Date.now()+o*864e5).toLocaleDateString('en-CA',{timeZone:'Asia/Tehran'});
+const time=d=>new Date(d).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'});
+const star=(on,a)=>`<button data-a="${a}" aria-label="علاقه‌مندی">${on?'★':'☆'}</button>`;
+const match=m=>{const s=m.fixture.status,l=LIVE.includes(s.short),h=m.teams.home,a=m.teams.away;
+return `<div class="m" data-a="match:${m.fixture.id}"><div><img src="${esc(h.logo)}" alt=""><br>${n(h.name)}</div><div>${l||DONE.includes(s.short)?`<div class="sc">${fa(m.goals.home)} - ${fa(m.goals.away)}</div>`:`<div>${time(m.fixture.date)}</div>`}<span class="${l?'live':''}">${l?'زنده '+fa(s.elapsed)+'′':DONE.includes(s.short)?'پایان':s.short=='PST'?'تعویق':''}</span></div><div><img src="${esc(a.logo)}" alt=""><br>${n(a.name)}</div>${star(S.matches.includes(m.fixture.id),'fm:'+m.fixture.id)}</div>`};
+const list=a=>{if(!a.length)return '<p><small>مسابقه‌ای پیدا نشد. روز دیگری را انتخاب کنید.</small></p>';
+const g={};a.forEach(m=>(g[m.league.id]??=[]).push(m));
+return Object.keys(g).sort((x,y)=>(y in LG)-(x in LG)).slice(0,40).map(k=>`<h3>${esc(LG[k]||g[k][0].league.name)}</h3><div class="card">${g[k].map(match).join('')}</div>`).join('')};
+let tab='home',offset=0,sub='table',det=null,seq=0;
+const TABS={home:'مسابقات',league:'لیگ‌ها',news:'اخبار',fav:'علاقه‌مندی',set:'تنظیمات'};
+async function render(){
+ const my=++seq,put=h=>{if(my==seq)v.innerHTML=h};
+ $('#nav').innerHTML=Object.entries(TABS).map(([k,t])=>`<button class="${k==tab?'on':''}" data-a="tab:${k}">${t}</button>`).join('');
+ put((det?'':'')+'<p>در حال دریافت…</p>');
+ try{put((det?'<button data-a="back">بازگشت</button>':'')+await(det?detail(...det):pages[tab]()))}
+ catch(e){put(`${det?'<button data-a="back">بازگشت</button>':''}<p>${esc(e.message==='Failed to fetch'?'اتصال اینترنت را بررسی کنید.':e.message)}</p><button data-a="retry">تلاش دوباره</button>`)}
+}
+const pages={
+ async home(){const chips=[['live','● زنده'],[-1,'دیروز'],[0,'امروز'],[1,'فردا']].map(([k,t])=>`<button class="${offset===k?'on':''}" data-a="day:${k}">${t}</button>`).join('');
+  const a=await api(offset==='live'?'fixtures?live=all&timezone=Asia/Tehran':`fixtures?date=${day(offset)}&timezone=Asia/Tehran`,offset==='live'?60:600);
+  return `<div class="row">${chips}<input type="date" id="date" aria-label="تاریخ"></div>`+list(a)},
+ async league(){const q=`league=${S.league}&season=${S.season}`;
+  let h=`<div class="row">${Object.entries(LG).map(([k,t])=>`<button class="${k==S.league?'on':''}" data-a="lg:${k}">${t}</button>`).join('')}</div><div class="row"><select id="season">${[2022,2023,2024,2025,2026].map(y=>`<option value="${y}" ${y==S.season?'selected':''}>فصل ${fa(y)}</option>`).join('')}</select>${[['table','جدول'],['top','گلزنان'],['res','بازی‌ها']].map(([k,t])=>`<button class="${k==sub?'on':''}" data-a="sub:${k}">${t}</button>`).join('')}</div>`;
+  if(sub=='table'){const r=await api('standings?'+q,3600);h+=(r[0]?.league.standings||[]).map(g=>`<div class="card"><table><tr><th>#</th><th>تیم</th><th>بازی</th><th>تفاضل</th><th>امتیاز</th></tr>${g.map(x=>`<tr data-a="team:${x.team.id}"><td>${fa(x.rank)}</td><td style="text-align:start"><img src="${esc(x.team.logo)}" alt=""> ${n(x.team.name)}</td><td>${fa(x.all.played)}</td><td dir="ltr">${fa(x.goalsDiff)}</td><td><b>${fa(x.points)}</b></td></tr>`).join('')}</table></div>`).join('')||'<p>جدولی برای این فصل نیست.</p>'}
+  else if(sub=='top'){const r=await api('players/topscorers?'+q,3600);h+='<div class="card">'+r.map((x,i)=>`<div class="li" data-a="player:${x.player.id}"><b>${fa(i+1)}</b><img src="${esc(x.player.photo)}" alt=""><div>${esc(x.player.name)}<br><small>${n(x.statistics[0].team.name)}</small></div><span>${fa(x.statistics[0].goals.total)} گل</span></div>`).join('')+'</div>'}
+  else{const r=await api('fixtures?'+q,3600);h+=list(r.sort((a,b)=>b.fixture.timestamp-a.fixture.timestamp).slice(0,60))}
+  return h},
+ async news(){let c=load('news');if(!c||Date.now()-c.t>6e5){const r=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?query='+encodeURIComponent('فوتبال sourcelang:persian')+'&mode=artlist&format=json&maxrecords=30&sort=datedesc');
+   const t=await r.text();try{c={t:Date.now(),a:JSON.parse(t).articles||[]};save('news',c)}catch{if(!c)throw Error('سرویس خبر پاسخ نداد؛ چند لحظه بعد دوباره تلاش کنید.')}}
+  return '<h3>تازه‌ترین خبرها</h3><div class="card">'+c.a.filter(x=>/^https?:/.test(x.url)).map(x=>`<a class="li" target="_blank" rel="noopener" href="${esc(x.url)}"><div>${esc(x.title)}<br><small>${esc(x.domain)}</small></div></a>`).join('')+'</div>'},
+ async fav(){let h='<h3>تیم‌های من</h3><div class="card">'+(S.teams.map(t=>`<div class="li" data-a="team:${t.id}"><img src="${esc(t.logo)}" alt="">${n(t.name)}</div>`).join('')||'<p class="li">از جدول لیگ وارد صفحه تیم شوید و ☆ را بزنید.</p>')+'</div><h3>مسابقه‌های من</h3>';
+  if(!S.matches.length)return h+'<p><small>کنار هر مسابقه ☆ را بزنید.</small></p>';
+  return h+list(await api('fixtures?ids='+S.matches.slice(-20).join('-')+'&timezone=Asia/Tehran',120))},
+ async set(){return `<h3>کلید API-Football</h3><p><small>از dashboard.api-football.com کلید رایگان بگیرید.</small></p><div class="row"><input id="key" type="password" value="${esc(S.key)}" dir="ltr"><button data-a="key">ذخیره کلید</button></div><h3>اعلان گل و شروع بازی</h3><p><small>برای مسابقه‌ها و تیم‌های موردعلاقه، فقط وقتی برنامه باز است.</small></p><button data-a="notif" class="${S.notif?'on':''}">${S.notif?'اعلان روشن است':'روشن کردن اعلان'}</button>`}
+};
+async function detail(type,id,part='ev'){
+ if(type=='player'){const [x]=await api(`players?id=${id}&season=${S.season}`,3600);if(!x)return '<p>اطلاعاتی نیست.</p>';const p=x.player;
+  return `<h3><img src="${esc(p.photo)}" alt=""> ${esc(p.name)}</h3><p>سن: ${fa(p.age)}، ملیت: ${esc(p.nationality)}، قد: ${fa(p.height)}</p><div class="card">${x.statistics.map(s=>`<div class="li"><div>${esc(s.league.name)}<br><small>${n(s.team.name)}</small></div><span>${fa(s.games.appearences??0)} بازی، ${fa(s.goals.total??0)} گل، ${fa(s.goals.assists??0)} پاس گل</span></div>`).join('')}</div>`}
+ if(type=='team'){const [t]=await api('teams?id='+id,86400),[q]=await api('players/squads?team='+id,86400),T=t.team;
+  return `<h3><img src="${esc(T.logo)}" alt=""> ${n(T.name)} ${star(S.teams.some(x=>x.id==T.id),'ft:'+T.id)}</h3><p>تأسیس: ${fa(T.founded)}، ورزشگاه: ${esc(t.venue.name)}</p><div class="card">${(q?.players||[]).map(p=>`<div class="li" data-a="player:${p.id}"><img src="${esc(p.photo)}" alt="">${esc(p.name)}<span>${fa(p.number)}</span></div>`).join('')}</div>`}
+ const [m]=await api('fixtures?id='+id+'&timezone=Asia/Tehran',60);if(!m)return '<p>مسابقه پیدا نشد.</p>';
+ let h=`<div class="card">${match(m)}</div><div class="row">${[['ev','رویدادها'],['st','آمار'],['lu','ترکیب'],['rt','امتیازها']].map(([k,t])=>`<button class="${k==part?'on':''}" data-a="part:${k}">${t}</button>`).join('')}</div><div class="row">${[m.teams.home,m.teams.away].map(t=>`<button data-a="team:${t.id}">${n(t.name)}</button>`).join('')}</div>`,b='';
+ if(part=='ev')b=(m.events||[]).map(e=>`<div class="li"><b>${fa(e.time.elapsed)}′</b><div>${{Goal:'⚽ گل',Card:e.detail=='Red Card'?'🟥 کارت':'🟨 کارت',subst:'🔁 تعویض',Var:'بازبینی ویدیویی'}[e.type]||esc(e.type)} ${esc(e.player.name)}<br><small>${n(e.team.name)}</small></div></div>`).join('');
+ if(part=='st'&&m.statistics?.length){const [A,B]=m.statistics;b=A.statistics.map((s,i)=>{const x=s.value??0,y=B.statistics[i]?.value??0,p=parseFloat(x)/(parseFloat(x)+parseFloat(y))*100||0;return `<div style="padding:8px 12px"><div style="display:flex;justify-content:space-between"><b>${fa(x)}</b>${esc(ST[s.type]||s.type)}<b>${fa(y)}</b></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('')}
+ if(part=='lu')b=(m.lineups||[]).map(l=>`<h3>${n(l.team.name)} <small dir="ltr">${fa(l.formation)}</small></h3>`+[['ترکیب اصلی',l.startXI],['ذخیره‌ها',l.substitutes]].map(([t,a])=>`<div class="li"><b>${t}</b></div>`+a.map(({player:p})=>`<div class="li" data-a="player:${p.id}">${fa(p.number)}<span>${esc(p.name)}</span></div>`).join('')).join('')).join('');
+ if(part=='rt')b=(m.players||[]).map(t=>`<h3>${n(t.team.name)}</h3>`+t.players.map(x=>{const k=id+'_'+x.player.id;return `<div class="li"><div>${esc(x.player.name)}<br><small>امتیاز آماری: ${fa(x.statistics[0].games.rating)}</small></div><span><select data-r="${k}" aria-label="امتیاز شما"><option value="">امتیاز شما</option>${[10,9,8,7,6,5,4,3,2,1].map(i=>`<option value="${i}" ${S.rate[k]==i?'selected':''}>${fa(i)}</option>`).join('')}</select></span></div>`}).join('')).join('');
+ return h+`<div class="card">${b||'<p class="li">این اطلاعات هنوز منتشر نشده است.</p>'}</div>`;
+}
+document.onclick=async e=>{const el=e.target.closest('[data-a]');if(!el)return;const [a,x]=el.dataset.a.split(':');
+ if(a=='tab'){tab=x;det=null}else if(a=='back')det=null;else if(a=='day')offset=x=='live'?x:+x;else if(a=='lg')S.league=+x;else if(a=='sub')sub=x;
+ else if(['match','team','player'].includes(a)){det=[a,x];scrollTo(0,0)}else if(a=='part')det[2]=x;
+ else if(a=='fm'){const i=S.matches.indexOf(+x);i<0?S.matches.push(+x):S.matches.splice(i,1)}
+ else if(a=='ft'){const i=S.teams.findIndex(t=>t.id==x);if(i<0){const [t]=await api('teams?id='+x,86400);S.teams.push({id:t.team.id,name:t.team.name,logo:t.team.logo})}else S.teams.splice(i,1)}
+ else if(a=='key'){S.key=$('#key').value.trim();tab='home'}
+ else if(a=='notif'){S.notif=!S.notif;if(S.notif&&'Notification'in window)await Notification.requestPermission()}
+ persist();render()};
+document.onchange=e=>{const t=e.target;if(t.id=='season'){S.season=+t.value;persist();render()}
+ if(t.id=='date'&&t.value){offset=Math.round((new Date(t.value)-new Date(day(0)))/864e5);render()}
+ if(t.dataset.r){S.rate[t.dataset.r]=t.value;persist()}};
+const theme=()=>document.documentElement.dataset.t=S.theme;
+$('#th').onclick=()=>{S.theme=S.theme=='dark'?'light':'dark';theme();persist()};
+async function notify(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',6000);navigator.vibrate?.(200);
+ if(window.Notification?.permission=='granted'){const r=await navigator.serviceWorker?.getRegistration();r?.showNotification('فوتبال ۹',{body:msg,dir:'rtl',lang:'fa'})}}
+const seen={};
+setInterval(async()=>{if(!S.notif||!S.key||!(S.teams.length||S.matches.length))return;try{
+ for(const m of await api('fixtures?live=all&timezone=Asia/Tehran',170)){const id=m.fixture.id,h=m.teams.home,a=m.teams.away;
+  if(!S.matches.includes(id)&&!S.teams.some(t=>t.id==h.id||t.id==a.id))continue;
+  const s=`${m.goals.home}-${m.goals.away}`,line=`${NAMES[h.name]||h.name} ${fa(m.goals.home)} - ${fa(m.goals.away)} ${NAMES[a.name]||a.name}`;
+  if(!(id in seen)){if(m.fixture.status.elapsed<=5)notify('شروع مسابقه: '+line)}else if(seen[id]!=s)notify('گل! '+line);seen[id]=s}}catch{}},180000);
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+theme();if(!S.key)tab='set';render();
+</script></body></html>
